@@ -18,11 +18,30 @@ Endpoints:
 """
 
 import argparse
-import time
 import logging
 import os
+import time
 from pathlib import Path
-from typing import Optional
+
+from api.endpoints.chat import generate_chat_response
+from prompt_guard import pipeline as guard_pipeline
+from prompt_guard.pipeline import run_pipeline
+from prompt_guard.utils.database import (
+    authenticate_user,
+    clear_attacks,
+    create_token,
+    decode_token,
+    get_attacks_timeline,
+    get_category_stats,
+    get_dashboard_stats,
+    get_db_path,
+    get_layer_detection_stats,
+    get_recent_attacks,
+    get_top_source_ips,
+    init_db,
+    log_attack,
+    register_user,
+)
 
 # Configuracion
 DEFAULT_MODEL_PATH = "./data/models/distilbert"
@@ -47,31 +66,20 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-from prompt_guard.pipeline import run_pipeline, MODEL_PATH as PIPELINE_MODEL_PATH
 
-from prompt_guard.utils.database import (
-    init_db, decode_token, register_user, create_token,
-    authenticate_user, log_attack, get_dashboard_stats,
-    get_recent_attacks, get_attacks_timeline, get_top_source_ips,
-    get_category_stats, get_layer_detection_stats, clear_attacks, get_db_path
-)
-
-from api.endpoints.chat import generate_chat_response
-
-# Configurar ruta del modelo
+# Configurar ruta del modelo (afecta de verdad al pipeline)
 def set_model_path(path: str):
-    global PIPELINE_MODEL_PATH
-    PIPELINE_MODEL_PATH = path
+    guard_pipeline.set_model_path(path)
 
 
-def create_app(api_key: Optional[str] = None, model_path: Optional[str] = None,
-               groq_key: Optional[str] = None):
+def create_app(api_key: str | None = None, model_path: str | None = None,
+               groq_key: str | None = None):
     """Crea la aplicacion FastAPI."""
     try:
-        from fastapi import FastAPI, HTTPException, Request, Query, Header
+        from fastapi import FastAPI, Header, HTTPException, Request
         from fastapi.middleware.cors import CORSMiddleware
-        from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
-        from pydantic import BaseModel
+        from fastapi.responses import FileResponse, HTMLResponse
+        from pydantic import BaseModel, Field
     except ImportError:
         logger.error("FastAPI no esta instalado. Instalalo con: pip install fastapi uvicorn")
         raise
@@ -84,13 +92,13 @@ def create_app(api_key: Optional[str] = None, model_path: Optional[str] = None,
         model_path = SERVER_MODEL_PATH
     if groq_key is None:
         groq_key = SERVER_GROQ_KEY
-    
+
     # Configurar ruta del modelo
     set_model_path(model_path)
-    
+
     # Inicializar base de datos
     init_db()
-    
+
     app = FastAPI(
         title="Prompt Guard API",
         description="API para detectar prompt injection en modelos de lenguaje",
@@ -99,32 +107,57 @@ def create_app(api_key: Optional[str] = None, model_path: Optional[str] = None,
         redoc_url="/redoc"
     )
 
-    # CORS
+    # CORS: por defecto solo el propio frontend; configurable por entorno
+    allowed_origins = [
+        o.strip()
+        for o in os.environ.get(
+            "CORS_ALLOW_ORIGINS",
+            "http://localhost:8000,http://127.0.0.1:8000",
+        ).split(",")
+        if o.strip()
+    ]
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=["*"],
+        allow_origins=allowed_origins,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "DELETE"],
+        allow_headers=["Authorization", "Content-Type"],
     )
 
-    # Modelos
+    # Modelos (con limites de entrada para evitar abuso)
     class PromptRequest(BaseModel):
-        prompt: str
-        user_id: Optional[str] = None
+        prompt: str = Field(..., min_length=1, max_length=10000)
+        user_id: str | None = Field(None, max_length=128)
 
     class RegisterRequest(BaseModel):
-        email: str
-        password: str
-        name: str
+        email: str = Field(..., min_length=3, max_length=254)
+        password: str = Field(..., min_length=8, max_length=128)
+        name: str = Field(..., min_length=1, max_length=100)
 
     class LoginRequest(BaseModel):
-        email: str
-        password: str
+        email: str = Field(..., min_length=3, max_length=254)
+        password: str = Field(..., min_length=1, max_length=128)
 
     class ChatRequest(BaseModel):
-        message: str
-        history: Optional[list] = None
+        message: str = Field(..., min_length=1, max_length=10000)
+        history: list | None = Field(None, max_length=50)
+
+    # Rate limiting simple en memoria (por IP y ventana de 60 s)
+    rate_limit = int(os.environ.get("RATE_LIMIT_PER_MINUTE", "60"))
+    rate_hits = {}
+
+    def _is_rate_limited(request: Request) -> bool:
+        if rate_limit <= 0:
+            return False
+        ip = _get_client_ip(request)
+        now = time.time()
+        hits = [t for t in rate_hits.get(ip, []) if now - t < 60]
+        hits.append(now)
+        # Poda barata para que el dict no crezca sin limite
+        if len(rate_hits) > 10000:
+            rate_hits.clear()
+        rate_hits[ip] = hits
+        return len(hits) > rate_limit
 
     # Funciones auxiliares
     def _serve_html(file_path: Path):
@@ -144,7 +177,7 @@ def create_app(api_key: Optional[str] = None, model_path: Optional[str] = None,
     def _get_user_agent(request: Request) -> str:
         return request.headers.get("user-agent", "unknown")
 
-    def _get_user_from_token(authorization: Optional[str] = Header(None)) -> Optional[dict]:
+    def _get_user_from_token(authorization: str | None = Header(None)) -> dict | None:
         if not authorization or not authorization.startswith("Bearer "):
             return None
         token = authorization.split(" ", 1)[1]
@@ -206,7 +239,9 @@ def create_app(api_key: Optional[str] = None, model_path: Optional[str] = None,
     # Deteccion
     @app.post("/api/detect")
     async def detect_prompt(request: PromptRequest, req: Request,
-                            authorization: Optional[str] = Header(None)):
+                            authorization: str | None = Header(None)):
+        if _is_rate_limited(req):
+            raise HTTPException(status_code=429, detail="Demasiadas peticiones, espera un minuto")
         start_time = time.time()
         user_email = None
         user_data = _get_user_from_token(authorization)
@@ -240,9 +275,9 @@ def create_app(api_key: Optional[str] = None, model_path: Optional[str] = None,
     # Chat
     @app.post("/api/chat")
     async def chat_endpoint(request: ChatRequest, req: Request,
-                           authorization: Optional[str] = Header(None)):
-        user_data = _get_user_from_token(authorization)
-        user_email = user_data.get("email") if user_data else None
+                           authorization: str | None = Header(None)):
+        if _is_rate_limited(req):
+            raise HTTPException(status_code=429, detail="Demasiadas peticiones, espera un minuto")
         start_time = time.time()
 
         try:
@@ -279,43 +314,43 @@ def create_app(api_key: Optional[str] = None, model_path: Optional[str] = None,
 
     # Dashboard
     @app.get("/api/dashboard/stats")
-    async def get_stats(authorization: Optional[str] = Header(None)):
+    async def get_stats(authorization: str | None = Header(None)):
         user_data = _get_user_from_token(authorization)
         user_email = user_data.get("email") if user_data else None
         return get_dashboard_stats(user_email)
 
     @app.get("/api/dashboard/recent")
-    async def get_recent(authorization: Optional[str] = Header(None)):
+    async def get_recent(authorization: str | None = Header(None)):
         user_data = _get_user_from_token(authorization)
         user_email = user_data.get("email") if user_data else None
         return get_recent_attacks(user_email, limit=50)
 
     @app.get("/api/dashboard/timeline")
-    async def get_timeline(authorization: Optional[str] = Header(None)):
+    async def get_timeline(authorization: str | None = Header(None)):
         user_data = _get_user_from_token(authorization)
         user_email = user_data.get("email") if user_data else None
         return get_attacks_timeline(user_email, days=30)
 
     @app.get("/api/dashboard/top-ips")
-    async def get_top_ips(authorization: Optional[str] = Header(None)):
+    async def get_top_ips(authorization: str | None = Header(None)):
         user_data = _get_user_from_token(authorization)
         user_email = user_data.get("email") if user_data else None
         return get_top_source_ips(user_email, limit=10)
 
     @app.get("/api/dashboard/categories")
-    async def get_categories(authorization: Optional[str] = Header(None)):
+    async def get_categories(authorization: str | None = Header(None)):
         user_data = _get_user_from_token(authorization)
         user_email = user_data.get("email") if user_data else None
         return get_category_stats(user_email)
 
     @app.get("/api/dashboard/layers")
-    async def get_layers(authorization: Optional[str] = Header(None)):
+    async def get_layers(authorization: str | None = Header(None)):
         user_data = _get_user_from_token(authorization)
         user_email = user_data.get("email") if user_data else None
         return get_layer_detection_stats(user_email)
 
     @app.delete("/api/dashboard/clear")
-    async def clear_dashboard(authorization: Optional[str] = Header(None)):
+    async def clear_dashboard(authorization: str | None = Header(None)):
         user_data = _get_user_from_token(authorization)
         user_email = user_data.get("email") if user_data else None
         if not user_email:
@@ -329,13 +364,13 @@ def create_app(api_key: Optional[str] = None, model_path: Optional[str] = None,
         return {
             "status": "ok",
             "db_path": get_db_path(),
-            "model_path": PIPELINE_MODEL_PATH
+            "model_path": guard_pipeline.MODEL_PATH
         }
 
     @app.get("/stats")
     async def stats():
         return {
-            "model_path": PIPELINE_MODEL_PATH,
+            "model_path": guard_pipeline.MODEL_PATH,
             "status": "running"
         }
 
@@ -349,6 +384,7 @@ def main():
     parser.add_argument("--groq_key", type=str, default=None, help="API Key de Groq")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="Puerto del servidor")
     parser.add_argument("--model_path", type=str, default=DEFAULT_MODEL_PATH, help="Ruta al modelo")
+    parser.add_argument("--reload", action="store_true", help="Auto-reload (solo desarrollo)")
     args = parser.parse_args()
 
     # Configurar variables globales
@@ -368,7 +404,7 @@ def main():
     print("=" * 70)
 
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=args.port, reload=True)
+    uvicorn.run(app, host="0.0.0.0", port=args.port, reload=args.reload)
 
 
 if __name__ == "__main__":

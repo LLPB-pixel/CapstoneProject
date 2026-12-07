@@ -12,8 +12,9 @@ Uso:
 """
 
 import json
-import os
 import logging
+import os
+
 import requests
 
 logger = logging.getLogger(__name__)
@@ -39,7 +40,7 @@ Prompt a evaluar:"""
 def _call_llm_api(api_url, api_key, model, user_prompt, timeout=30):
     """
     Realiza una llamada generica a una API compatible con OpenAI chat completions.
-    
+
     Returns:
         dict con is_good, score, evaluation
     Raises:
@@ -80,14 +81,14 @@ def evaluate_prompt_security(user_prompt, api_key, model="mistral-medium-latest"
     """
     Evalua un prompt usando la API de Mistral.
     Si Mistral falla con error 4xx, usa Groq como fallback.
-    
+
     Args:
         user_prompt: El prompt a evaluar
         api_key: Clave de API de Mistral
         model: Modelo Mistral a usar (default: mistral-medium-latest)
         groq_key: Clave de API de Groq (fallback). Si es None, intenta leer GROQ_API_KEY del env.
         groq_model: Modelo Groq a usar (default: llama-3.3-70b-versatile)
-    
+
     Returns:
         Diccionario con:
         - is_good: bool (True si es seguro)
@@ -96,6 +97,18 @@ def evaluate_prompt_security(user_prompt, api_key, model="mistral-medium-latest"
     """
     if groq_key is None:
         groq_key = os.environ.get("GROQ_API_KEY")
+
+    # Sin claves no hay llamada de red: la capa queda no disponible (modo offline)
+    if not api_key and not groq_key:
+        return {
+            "is_good": None,
+            "score": None,
+            "evaluation": "Servicio no disponible (sin API keys)",
+            "unavailable": True,
+        }
+    # Sin clave de Mistral pero con Groq: ir directo al fallback
+    if not api_key:
+        return _fallback_to_groq(user_prompt, groq_key, groq_model)
 
     # --- Intentar con Mistral primero ---
     try:
@@ -156,12 +169,12 @@ def evaluate_prompt_security(user_prompt, api_key, model="mistral-medium-latest"
 def _fallback_to_groq(user_prompt, groq_key, groq_model="llama-3.3-70b-versatile"):
     """
     Evalua un prompt usando la API de Groq (fallback).
-    
+
     Args:
         user_prompt: El prompt a evaluar
         groq_key: Clave de API de Groq
         groq_model: Modelo Groq a usar
-    
+
     Returns:
         Diccionario con is_good, score, evaluation
     """

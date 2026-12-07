@@ -5,11 +5,12 @@ El modelo TF-IDF puede no existir, así que estos tests verifican
 que la carga funcione cuando el modelo está disponible.
 """
 
-import time
 import os
+import sys
+import time
+
 import joblib
 import pytest
-import sys
 
 # Añadir src al path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
@@ -37,7 +38,7 @@ class TestTfidfLoadBenchmark:
     def test_load_time(self, model_available):
         """Medir tiempo de carga del modelo TF-IDF"""
         start = time.time()
-        model = joblib.load(MODEL_PATH)
+        joblib.load(MODEL_PATH)
         elapsed = time.time() - start
         assert elapsed < 10.0  # Deberia cargar en menos de 10 segundos
         print(f"Modelo cargado en {elapsed:.4f}s")
@@ -67,10 +68,10 @@ class TestTfidfLoadBenchmark:
         times = []
         for _ in range(5):
             start = time.time()
-            model = joblib.load(MODEL_PATH)
+            joblib.load(MODEL_PATH)
             elapsed = time.time() - start
             times.append(elapsed)
-        
+
         avg_time = sum(times) / len(times)
         print(f"Tiempo promedio de carga: {avg_time:.4f}s")
         assert avg_time < 10.0

@@ -7,8 +7,8 @@ Además mantiene el modelo cargado en memoria para reutilizarlo entre llamadas
 (evita recargar el modelo en cada request o instanciación del filtro).
 """
 
-import os
 import logging
+import os
 
 logger = logging.getLogger(__name__)
 
@@ -37,7 +37,6 @@ def get_gpt2(model_name: str = "gpt2", device: str = "cpu"):
         return _LOADED_MODELS[model_name]
 
     try:
-        import torch
         from transformers import GPT2LMHeadModel, GPT2TokenizerFast
     except ImportError as e:
         raise ImportError(

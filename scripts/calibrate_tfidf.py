@@ -29,7 +29,7 @@ def load_dataset(data_dir: str):
     texts = []
     labels = []
 
-    with open(train_path, "r", encoding="utf-8") as f:
+    with open(train_path, encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
             text = row.get("text", "").strip()
@@ -77,7 +77,6 @@ def main():
     print("\nEvaluando en test set...")
     metrics = model.evaluate(X_test, y_test)
 
-    accuracy = metrics["roc_auc"]  # ROC-AUC
     from sklearn.metrics import accuracy_score, f1_score
     preds = model.predict(X_test)
     acc = accuracy_score(y_test, preds)

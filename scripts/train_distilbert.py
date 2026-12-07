@@ -9,19 +9,19 @@ Ejecutar:
 """
 
 import argparse
+
 import numpy as np
 import pandas as pd
 import torch
 from datasets import Dataset
-from transformers import (
-    AutoTokenizer,
-    AutoModelForSequenceClassification,
-    TrainingArguments,
-    Trainer,
-    EarlyStoppingCallback,
-)
 from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, roc_auc_score
-
+from transformers import (
+    AutoModelForSequenceClassification,
+    AutoTokenizer,
+    EarlyStoppingCallback,
+    Trainer,
+    TrainingArguments,
+)
 
 MODEL_NAME = "distilbert-base-uncased"
 

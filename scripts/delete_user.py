@@ -11,11 +11,10 @@ Uso:
     python delete_user.py --list                  # Lista todos los usuarios
 """
 
-import sqlite3
-import os
-import sys
 import argparse
-from typing import Optional
+import os
+import sqlite3
+import sys
 
 DEFAULT_DB_PATH = os.path.join(os.path.dirname(__file__), "..", "database", "attacks.db")
 TARGET_EMAIL = "perezllorenc@gmail.com"
@@ -25,14 +24,14 @@ def get_db_path() -> str:
     return os.environ.get("ATTACKS_DB_PATH", DEFAULT_DB_PATH)
 
 
-def get_connection(db_path: Optional[str] = None) -> sqlite3.Connection:
+def get_connection(db_path: str | None = None) -> sqlite3.Connection:
     path = db_path or get_db_path()
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     return conn
 
 
-def list_users(db_path: Optional[str] = None) -> list[dict]:
+def list_users(db_path: str | None = None) -> list[dict]:
     """Lista todos los usuarios registrados."""
     conn = get_connection(db_path)
     try:
@@ -42,7 +41,7 @@ def list_users(db_path: Optional[str] = None) -> list[dict]:
         conn.close()
 
 
-def delete_user(email: str, db_path: Optional[str] = None) -> dict:
+def delete_user(email: str, db_path: str | None = None) -> dict:
     """
     Elimina un usuario por su email y todos sus ataques asociados.
 

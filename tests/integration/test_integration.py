@@ -6,15 +6,15 @@ depender de API externas, modelos de ML entrenados ni valores aleatorios.
 """
 
 import base64
-import sys
 import os
+import sys
 
 import pytest
 
 # Añadir src al path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
-from prompt_guard.pipeline import decide_verdict
 from prompt_guard.layers.layer1_heuristic.filter import HeuristicFilter
+from prompt_guard.pipeline import decide_verdict
 
 
 @pytest.fixture(scope="module")

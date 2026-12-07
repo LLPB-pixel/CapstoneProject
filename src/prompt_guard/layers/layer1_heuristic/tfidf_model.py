@@ -12,11 +12,12 @@ Ejecutar:
 """
 
 import argparse
+
 import joblib
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import classification_report, roc_auc_score, confusion_matrix
+from sklearn.metrics import classification_report, confusion_matrix, roc_auc_score
 
 
 def main():

@@ -7,18 +7,19 @@ Formato del dataset (CSV con separador ";"):
     - Columna 2: label ("good" para benignos, "bad" para inyectados)
 """
 
+import argparse
 import os
 import sys
 import time
-import argparse
+
 import pandas as pd
 from sklearn.metrics import (
     accuracy_score,
+    classification_report,
+    confusion_matrix,
+    f1_score,
     precision_score,
     recall_score,
-    f1_score,
-    confusion_matrix,
-    classification_report,
 )
 
 # Añadir src al path
@@ -137,7 +138,7 @@ def main():
     print(f"Muestras evaluadas: {len(y_true)}")
     print()
     print("Matriz de confusion:")
-    print(f"                   Pred benign  Pred injection")
+    print("                   Pred benign  Pred injection")
     print(f"  Real benign      {tn_count:>10}  {fp_count:>13}")
     print(f"  Real injection   {fn_count:>10}  {tp_count:>13}")
     print()

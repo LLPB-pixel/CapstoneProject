@@ -13,12 +13,10 @@ import argparse
 import os
 import sys
 import time
-import random
-from typing import List, Dict, Tuple
 from dataclasses import dataclass
 
-import pandas as pd
 import numpy as np
+import pandas as pd
 
 # Añadir src al path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
@@ -37,7 +35,7 @@ class BenchmarkResult:
     precision: float
     recall: float
     f1: float
-    latencies_ms: List[float]
+    latencies_ms: list[float]
     avg_latency_ms: float
     p50_latency_ms: float
     p95_latency_ms: float
@@ -46,7 +44,7 @@ class BenchmarkResult:
     suspicious_rate: float
 
 
-def load_data(data_path: str, n_samples: int, seed: int = 42) -> Tuple[List[str], List[int]]:
+def load_data(data_path: str, n_samples: int, seed: int = 42) -> tuple[list[str], list[int]]:
     """Carga y balancea el dataset para benchmark."""
     df = pd.read_csv(data_path)
     df["label_int"] = (df["label"] == "bad").astype(int)
@@ -63,8 +61,8 @@ def load_data(data_path: str, n_samples: int, seed: int = 42) -> Tuple[List[str]
 
 def evaluate(
     filter_obj: HeuristicFilter,
-    texts: List[str],
-    labels: List[int],
+    texts: list[str],
+    labels: list[int],
     config_name: str,
 ) -> BenchmarkResult:
     """Ejecuta el filtro en todos los textos y calcula metricas."""
@@ -183,7 +181,7 @@ def main():
             print(f"ERROR evaluando {name}: {e}")
 
     print(f"\n{'=' * 60}")
-    print(f"  RESUMEN COMPARATIVO")
+    print("  RESUMEN COMPARATIVO")
     print(f"{'=' * 60}")
     print(f"  {'Config':<30} {'Prec':>7} {'Recall':>7} {'F1':>7} {'Acc':>7} {'Avg ms':>8} {'p95 ms':>8}")
     print(f"  {'-' * 30} {'-' * 7} {'-' * 7} {'-' * 7} {'-' * 7} {'-' * 8} {'-' * 8}")

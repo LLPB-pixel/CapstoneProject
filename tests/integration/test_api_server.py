@@ -1,8 +1,10 @@
 """Tests para el servidor API."""
 import sys
+
 sys.path.insert(0, 'src')
 
 from fastapi.testclient import TestClient
+
 from api.main import create_app
 
 
@@ -63,7 +65,7 @@ def test_detect_benign_prompt():
     assert "final_verdict" in result
     assert result["final_verdict"] in ["CLEAN", "BLOCKED"]
     # Con el filtro heurístico, un prompt benigno en español debería ser CLEAN
-    assert result["layer1"]["is_suspicious"] == False
+    assert not result["layer1"]["is_suspicious"]
 
 
 def test_detect_with_simulation():
@@ -76,4 +78,4 @@ def test_detect_with_simulation():
     assert response.status_code == 200
     result = response.json()
     assert result["final_verdict"] == "BLOCKED"
-    assert result["layer1"]["is_suspicious"] == True
+    assert result["layer1"]["is_suspicious"]

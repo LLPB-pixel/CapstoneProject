@@ -1,14 +1,14 @@
 """Modulo de base de datos."""
-import sqlite3
-import os
-import logging
 import json
+import logging
+import os
 import secrets
+import sqlite3
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Optional, List, Dict, Any
-from passlib.context import CryptContext
+
 import jose.jwt
+from passlib.context import CryptContext
 
 logger = logging.getLogger(__name__)
 
@@ -165,7 +165,7 @@ def log_attack(result, source_ip, user_agent, user_email=None):
             result.get('processing_time'), source_ip, user_agent, user_email
         ))
         conn.commit()
-    except Exception as e:
+    except Exception:
         conn.rollback()
     finally:
         conn.close()

@@ -8,6 +8,7 @@ Se aplica el pipeline de seguridad antes de generar cada respuesta.
 
 import logging
 import os
+
 import requests
 
 logger = logging.getLogger(__name__)

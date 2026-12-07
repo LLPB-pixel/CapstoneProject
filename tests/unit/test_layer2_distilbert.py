@@ -7,9 +7,8 @@ Si no hay modelo, los tests se saltan automáticamente.
 """
 
 import os
-import sys
+
 import pytest
-import torch
 
 # Rutas
 _PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -22,7 +21,7 @@ pytestmark = pytest.mark.skipif(not _MODEL_EXISTS, reason=f"Modelo DistilBERT no
 
 class TestModelExists:
     """Test básico de existencia del modelo."""
-    
+
     def test_model_directory_exists(self):
         """Verificar que el directorio del modelo existe."""
         assert _MODEL_EXISTS, f"Modelo no encontrado en {_MODEL_DIR}"

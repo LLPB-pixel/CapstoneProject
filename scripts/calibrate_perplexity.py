@@ -37,7 +37,7 @@ def load_prompts(data_dir: str, n_samples: int = 1000, seed: int = 42):
     good = []
     bad = []
 
-    with open(train_path, "r", encoding="utf-8") as f:
+    with open(train_path, encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
             text = row.get("text", "").strip()

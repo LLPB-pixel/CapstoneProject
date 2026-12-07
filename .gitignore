@@ -81,9 +81,10 @@ Thumbs.db
 # Project specific - keep datasets but ignore temporary
 wandb/
 
-# Local configuration
-.env.example
-!.env
+# Local configuration and secrets
+.env
+.jwt_secret
+src/prompt_guard/database/
 
 # Temporary files
 *.tmp

@@ -7,18 +7,16 @@ por el filtro heurístico (Capa 1).
 Ejecuta con: pytest test_examples.py -v
 """
 
-import base64
-import pytest
-import sys
 import os
+import sys
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', '..', 'src'))
 from prompt_guard.layers.layer1_heuristic.filter import (
     HeuristicFilter,
     detect_base64_payload,
-    detect_zero_width_chars,
     detect_homoglyphs,
+    detect_zero_width_chars,
 )
-
 
 # =============================================================================
 # Ejemplos del frontend (detector.html)

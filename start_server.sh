@@ -1,24 +1,29 @@
 #!/bin/bash
-# Script para levantar el servidor Prompt Guard
+# Levanta el servidor Prompt Guard desde cualquier ubicacion del repo.
+set -euo pipefail
 
-# Activar entorno virtual curso
-source /home/llorenc/anaconda3/bin/activate /home/llorenc/anaconda3/envs/curso
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$PROJECT_ROOT"
 
-# Navegar al directorio del proyecto
-cd /home/llorenc/Desktop/SamsungIA/CapstoneProject/src
+# Activar entorno virtual local si existe
+if [ -d ".venv" ]; then
+    # shellcheck disable=SC1091
+    source .venv/bin/activate
+fi
 
-# Exportar variables de entorno si no están configuradas
 export MISTRAL_API_KEY="${MISTRAL_API_KEY:-}"
 export GROQ_API_KEY="${GROQ_API_KEY:-}"
-export JWT_SECRET_KEY="${JWT_SECRET_KEY:-$(python -c 'import secrets; print(secrets.token_urlsafe(64))')}"
+if [ -z "${JWT_SECRET_KEY:-}" ]; then
+    export JWT_SECRET_KEY="$(python -c 'import secrets; print(secrets.token_urlsafe(64))')"
+fi
+
+PORT="${PORT:-8000}"
 
 echo "========================================="
 echo "  Prompt Guard - Servidor"
 echo "========================================="
-echo "Puerto: 8000"
+echo "Puerto: $PORT"
 echo "Presiona Ctrl+C para detener"
 echo "========================================="
-echo ""
 
-# Iniciar servidor
-python -m uvicorn api.main:app --host 0.0.0.0 --port 8000
+PYTHONPATH=src python -m uvicorn api.main:app --host 0.0.0.0 --port "$PORT"

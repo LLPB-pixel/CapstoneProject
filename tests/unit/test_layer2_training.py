@@ -6,8 +6,9 @@ Estos tests requieren que los datos de entrenamiento existan.
 """
 
 import os
-import pytest
 from pathlib import Path
+
+import pytest
 
 # Rutas
 DATA_DIR = Path(os.getenv("DATA_DIR", Path(__file__).resolve().parent.parent.parent / "data" / "processed" / "splits"))
@@ -23,15 +24,15 @@ pytestmark = pytest.mark.skipif(not DATA_EXISTS, reason=f"Datos de entrenamiento
 
 class TestDataExists:
     """Test básico de existencia de datos."""
-    
+
     def test_train_csv_exists(self):
         """Verificar que train.csv existe."""
         assert (DATA_DIR / "train.csv").exists()
-    
+
     def test_val_csv_exists(self):
         """Verificar que val.csv existe."""
         assert (DATA_DIR / "val.csv").exists()
-    
+
     def test_test_csv_exists(self):
         """Verificar que test.csv existe."""
         assert (DATA_DIR / "test.csv").exists()

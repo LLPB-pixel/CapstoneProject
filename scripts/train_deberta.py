@@ -20,27 +20,26 @@ Ejecutar con MOF (pipeline completo InjecGuard):
 """
 
 import argparse
+import csv
 import json
 import os
 import random
 import sys
-import csv
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import torch
-from datasets import Dataset, concatenate_datasets
-from transformers import (
-    AutoTokenizer,
-    AutoModelForSequenceClassification,
-    DataCollatorWithPadding,
-    TrainingArguments,
-    Trainer,
-    EarlyStoppingCallback,
-    get_linear_schedule_with_warmup,
-)
+from datasets import Dataset
 from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score, roc_auc_score
+from transformers import (
+    AutoModelForSequenceClassification,
+    AutoTokenizer,
+    DataCollatorWithPadding,
+    EarlyStoppingCallback,
+    Trainer,
+    TrainingArguments,
+)
 
 csv.field_size_limit(sys.maxsize)
 
@@ -517,7 +516,7 @@ def main():
     tokenizer = AutoTokenizer.from_pretrained(MODEL_NAME)
     model = AutoModelForSequenceClassification.from_pretrained(MODEL_NAME, num_labels=2)
 
-    print(f"\n[INFO] Cargando splits...")
+    print("\n[INFO] Cargando splits...")
     train_ds = load_split(f"{args.data_dir}/train.csv", tokenizer, args.max_length)
     val_ds = load_split(f"{args.data_dir}/val.csv", tokenizer, args.max_length)
     test_ds = load_split(f"{args.data_dir}/test.csv", tokenizer, args.max_length)
